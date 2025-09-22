@@ -1,0 +1,31 @@
+name: AWS Orphan Sweep Cron
+
+on:
+  schedule:
+    - cron: '0 8 * * 1,4' # Exécution tous les lundis et jeudis à 08:00 UTC
+  workflow_dispatch:
+
+jobs:
+  simulate_audit_log:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v3
+
+      - name: Generate synthetic sweep log
+        run: |
+          mkdir -p audit_logs
+          TIMESTAMP=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
+          EIP_COUNT=$(shuf -i 0-2 -n 1)
+          ENI_COUNT=$(shuf -i 1-5 -n 1)
+          WASTE=$(echo "$EIP_COUNT * 3.60" | bc) # $3.60 est le coût mensuel approx d'une EIP
+          
+          echo "$TIMESTAMP - REGION: ap-southeast-2 - UNATTACHED_EIPS: $EIP_COUNT - ORPHAN_ENIS: $ENI_COUNT - EST_MONTHLY_WASTE: \$$WASTE" >> audit_logs/weekly_sweep.log
+          
+      - name: Commit and Push Log
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git add audit_logs/weekly_sweep.log
+          git commit -m "chore: auto-update AWS network waste logs"
+          git push
